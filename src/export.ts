@@ -178,9 +178,12 @@ export function withMargin(svg: string, pt: number, ptY = pt): string {
 }
 // Copy's picture (and the Office object's): a picture from standaloneSvg made whole points wide and high, the spare
 // split equally between the two sides. Issue 171: Word for Mac cut the fraction of a point off the top and right of a
-// pasted picture. ChemDraw's clipboard PDF on the Mac is whole points too.
+// pasted picture. ChemDraw's clipboard PDF on the Mac is whole points too. Issue 184: whole points were not enough. Word
+// for Mac draws a PDF kept in an EMF (Octet's, and the one it makes itself from a pasted PDF) up to 1 pt short at the
+// top and right, once the document is saved and opened again, so the picture also gets CLEAR pt of white all round.
+export const CLEAR = 1;
 export function onWholePoints(svg: string): string {
-  const size = /^<svg[^>]*?\swidth="([\d.]+)pt"\sheight="([\d.]+)pt"/.exec(svg), spare = (v: number) => (Math.ceil(v - 1e-6) - v) / 2;
+  const size = /^<svg[^>]*?\swidth="([\d.]+)pt"\sheight="([\d.]+)pt"/.exec(svg), spare = (v: number) => (Math.ceil(v - 1e-6) - v) / 2 + CLEAR;
   return size ? withMargin(svg, spare(+size[1]), spare(+size[2])) : svg;
 }
 // Raster resolution: any dpi from 36 to 2400 (Rust clamps to the same), with these as quick picks (1440 is ChemDraw's
