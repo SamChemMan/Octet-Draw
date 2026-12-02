@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { apartShapes, type Drawing } from "./render.ts";
-import { CARRY_CDXML, dpiFor, frameOf, glyphInk, inkOfText, onWholePoints, pasteRefused, pictureAs, pixelsAt, tooLarge, UI, withBackground, withMargin, withWidth } from "./export.ts";
+import { CARRY_CDXML, CLEAR, dpiFor, frameOf, glyphInk, inkOfText, onWholePoints, pasteRefused, pictureAs, pixelsAt, tooLarge, UI, withBackground, withMargin, withWidth } from "./export.ts";
 import { EMPTY, extractSelection, sprout } from "./edit.ts";
 
 // Export, Copy and Print take the canvas, less the layers UI names. An aria-hidden element on the canvas is one of
@@ -156,9 +156,12 @@ assert.match(editor, /const t = el instanceof SVGTextElement \? inkOfText\(el, g
 assert.equal(withMargin('<svg width="56.21pt" height="36.55pt" viewBox="-33.1 -21.54 56.21 36.55"><g/></svg>', 7.2), '<svg width="70.61pt" height="50.95pt" viewBox="-40.3 -28.74 70.61 50.95"><g/></svg>', "no rounding noise");
 // Issue 171: Word for Mac cut the fraction of a point off the top and right of a pasted picture. Copy's picture is
 // whole points wide and high, as ChemDraw's clipboard PDF is, the drawing in the middle (0 to 0.5 pt spare a side).
-assert.equal(onWholePoints('<svg width="56.21pt" height="36.55pt" viewBox="-33.1 -21.54 56.21 36.55"><g/></svg>'), '<svg width="57pt" height="37pt" viewBox="-33.495 -21.765 57 37"><g/></svg>');
-assert.equal(onWholePoints('<svg width="44.52pt" height="32.73pt" viewBox="-19.01 -17.98 44.52 32.73"><g/></svg>'), '<svg width="45pt" height="33pt" viewBox="-19.25 -18.115 45 33"><g/></svg>', "bromobenzene");
-assert.equal(onWholePoints('<svg width="72pt" height="36pt" viewBox="0 0 72 36"><g/></svg>'), '<svg width="72pt" height="36pt" viewBox="0 0 72 36"><g/></svg>', "a whole size stays as it is");
+// Issue 184: Word for Mac still cut up to 1 pt off the top and right once the document was opened again, so the
+// picture also gets CLEAR (1 pt) of white all round: 1 to 1.5 pt a side, and still whole points.
+assert.equal(CLEAR, 1);
+assert.equal(onWholePoints('<svg width="56.21pt" height="36.55pt" viewBox="-33.1 -21.54 56.21 36.55"><g/></svg>'), '<svg width="59pt" height="39pt" viewBox="-34.495 -22.765 59 39"><g/></svg>');
+assert.equal(onWholePoints('<svg width="44.52pt" height="32.73pt" viewBox="-19.01 -17.98 44.52 32.73"><g/></svg>'), '<svg width="47pt" height="35pt" viewBox="-20.25 -19.115 47 35"><g/></svg>', "bromobenzene");
+assert.equal(onWholePoints('<svg width="72pt" height="36pt" viewBox="0 0 72 36"><g/></svg>'), '<svg width="74pt" height="38pt" viewBox="-1 -1 74 38"><g/></svg>', "a whole size gets only the clear margin");
 assert.equal(onWholePoints("<svg/>"), "<svg/>");
 // Copy, Update in Word and the Office object take that picture on every system; Export takes the tight one and its
 // own margin.
