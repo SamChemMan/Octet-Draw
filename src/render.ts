@@ -552,6 +552,42 @@ export type Polymer = { usage: BracketUsage; label?: string; order?: number; pat
 // A shadow: how far it falls down and right and how soft its edge is (bond lengths), and how dark it is (0 to 1).
 export type Shade = { depth: number; blur: number; opacity: number };
 export const SHADE: Shade = { depth: 0.12, blur: 0, opacity: 0.35 };
+// The part of a convex outline moved by (dx, dy) that falls outside the outline itself: a shadow as one plain
+// polygon, with no mask. Word and PowerPoint draw an EMF, which has no masks, so a masked shadow came out whole
+// over its box (issue 189). Unset when the outline is not convex or the two edges do not cross twice.
+export function shadowOf(outline: P[], dx: number, dy: number): P[] | undefined {
+  const b = outline.length > 1 && outline[0][0] === outline[outline.length - 1][0] && outline[0][1] === outline[outline.length - 1][1] ? outline.slice(0, -1) : outline, n = b.length;
+  if (n < 3 || (!dx && !dy)) return undefined;
+  const a = b.map(([x, y]): P => [x + dx, y + dy]), cross = (p: P, q: P, r: P) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  // Convex: every turn the same way.
+  let sign = 0;
+  for (let i = 0; i < n; i++) {
+    const c = cross(b[i], b[(i + 1) % n], b[(i + 2) % n]);
+    if (Math.abs(c) < 1e-9) continue;
+    if (sign && Math.sign(c) !== sign) return undefined;
+    sign = Math.sign(c);
+  }
+  const inside = (p: P) => b.every((q, i) => cross(q, b[(i + 1) % n], p) * sign >= 0);
+  // Where the moved edge crosses the outline: on the moved edge i at t, on the outline's edge j.
+  const hits: { i: number; j: number; t: number; at: P; out: boolean }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = a[i], r: P = [a[(i + 1) % n][0] - p[0], a[(i + 1) % n][1] - p[1]];
+    for (let j = 0; j < n; j++) {
+      const q = b[j], s: P = [b[(j + 1) % n][0] - q[0], b[(j + 1) % n][1] - q[1]], d = r[0] * s[1] - r[1] * s[0];
+      if (Math.abs(d) < 1e-12) continue;
+      const t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / d, u = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / d;
+      if (t >= 0 && t < 1 && u >= 0 && u < 1) hits.push({ i, j, t, at: [p[0] + t * r[0], p[1] + t * r[1]], out: cross(q, b[(j + 1) % n], a[(i + 1) % n]) * sign < 0 });
+    }
+  }
+  if (!hits.length) return inside(a[0]) ? [] : a;
+  if (hits.length !== 2 || hits[0].out === hits[1].out) return undefined;
+  const [leave, enter] = hits[0].out ? hits : [hits[1], hits[0]], poly: P[] = [leave.at];
+  // Along the moved edge from where it leaves the outline to where it comes back in, then back along the outline.
+  if (leave.i !== enter.i || enter.t < leave.t) for (let i = (leave.i + 1) % n; ; i = (i + 1) % n) { poly.push(a[i]); if (i === enter.i) break; }
+  poly.push(enter.at);
+  for (let j = enter.j; j !== leave.j; j = (j - 1 + n) % n) poly.push(b[j]);
+  return poly;
+}
 export const isBracket = (sh: Pick<Shape, "kind">) => sh.kind === "brackets" || sh.kind === "parens" || sh.kind === "braces";
 // Boxes, ovals, highlights and brackets turn with a selection, as ChemDraw's graphics do. Plates, plasmid maps, tables
 // and pictures stay upright and move by their middle (ChemDraw cannot turn a table; Octet keeps a picture as ChemDraw had it).
